@@ -9,6 +9,7 @@ Outputs markdown text for Telegram.
 """
 
 import json
+import re
 import sys
 import urllib.request
 from collections import defaultdict
@@ -49,6 +50,73 @@ def fetch_data():
                 return json.load(f)
         except Exception:
             raise RuntimeError(f"fetch failed and no cached data: {e}")
+
+GRID_MONTH_FALLBACK = True
+
+
+def _iso_from_header_val(val):
+    MONTHS = {'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,
+              'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12}
+    m = re.match(r'\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{4})', str(val))
+    if m and m.group(1) in MONTHS:
+        return '%s-%02d-%02d' % (m.group(3), MONTHS[m.group(1)], int(m.group(2)))
+    return None
+
+
+def grid_dates_for(section):
+    """Column dates for grid sections (c15a/c15b): col0 = day 1 of month (proven from live data 2026-12-07)."""
+    import datetime as _dtmod
+    for entry in section.get('entries', []):
+        if entry.get('row') == 'คันที่/วันที่':
+            out = []
+            for c in (entry.get('cells') or []):
+                iso = _iso_from_header_val(c.get('val', ''))
+                out.append(iso)
+            if out and all(out):
+                return out
+            # header masked/unparseable -> fall through to month fallback
+    if GRID_MONTH_FALLBACK:
+        import calendar as _cal
+        b = datetime.now()
+        days = _cal.monthrange(b.year, b.month)[1]
+        first = b.replace(day=1).date()
+        return [(first + _dtmod.timedelta(days=i)).isoformat() for i in range(days)]
+    return []
+
+
+def materialize_grid_dt(section):
+    """Rewrite grid section cells in place: cell['dt'] = column date (proven model:
+    row r = daily ranking, cell j of row r sits on day with n_d >= r; API packs non-empty cells)."""
+    dates = grid_dates_for(section)
+    if not dates:
+        return False
+    n_list = []
+    for entry in section.get('entries', []):
+        if entry.get('row') == '' and entry.get('cells'):
+            vals = [str(c.get('val', '')).strip() for c in entry['cells']]
+            if vals and all(v.isdigit() for v in vals):
+                n_list = n_list + [int(v) for v in vals]
+    if not n_list or len(n_list) > len(dates):
+        return False
+    data_rows = [e for e in section.get('entries', [])
+                 if isinstance(e.get('row'), (int, float)) and e.get('row') != '']
+    # invariant: row r has exactly (number of days with n_d >= r) cells
+    for entry in data_rows:
+        r = int(entry['row'])
+        positions = [i for i in range(len(n_list)) if n_list[i] >= r]
+        cells = entry.get('cells') or []
+        if len(cells) != len(positions):
+            return False
+    for entry in data_rows:
+        r = int(entry['row'])
+        positions = [i for i in range(len(n_list)) if n_list[i] >= r]
+        cells = entry.get('cells') or []
+        for pi, ci in enumerate(positions):
+            cell = cells[pi]
+            if cell.get('dt') is None:
+                cell['dt'] = dates[ci]
+    return True
+
 
 def thai_date_short(dt):
     """Format date as: วันศุกร์ (09/05/2569)"""
@@ -122,6 +190,11 @@ def diff_str(count, target=TARGET):
 
 def main():
     data = fetch_data()
+    try:
+        for s_ in data.get("sections", []):
+            materialize_grid_dt(s_)
+    except Exception:
+        pass
     today = datetime.now()
     tomorrow = today + timedelta(days=1)
     today_str = today.strftime("%d/%m/") + str(today.year + 543)
