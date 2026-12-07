@@ -1803,18 +1803,12 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
-  // ═══ Default: redirect to OKR Dashboard (main dashboard users expect) ═══
-  var defaultRedirectUrl = ScriptApp.getService().getUrl() + '?okrall=1' + (p.st ? '&st=' + p.st : '') + (p.pwdok === '1' && p.pass && p.otp ? '&pwdok=1&pass=' + encodeURIComponent(p.pass) + '&otp=' + encodeURIComponent(p.otp) : '');
-  var defaultHtml = HtmlService.createHtmlOutput(
-    '<!DOCTYPE html><html><head><meta charset="UTF-8">'+
-    '<title>กำลังโหลด OKR Dashboard...</title></head><body>'+
-    '<form id="redirForm" action="'+defaultRedirectUrl+'" method="get" target="_top" style="display:none">'+
-    '<input type="submit" value="go">'+
-    '</form>'+
-    '<script>document.getElementById("redirForm").submit();<\/script>'+
-    '</body></html>'
-  ).setTitle('กำลังโหลด...').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  return defaultHtml;
+  // ═══ Default: (fix เปิดไม่ได้บนมือถือ) ไม่ redirect แล้ว — แสดงหน้า login ทันที ═══
+  //   เดิม: redirect ?okrall=1 บน form.submit — บน browser มือถือ/in-app ค้างจอขาว
+  //   ใหม่: exec ราก → หน้า login ตรง (หลัง login ระบบกลับ ?okrall=1 เดิมตาม rquery/okrall อยู่แล้ว)
+  var backQp2 = [];
+  for (var bk2 in p) { if (p[bk2] && bk2 !== 'st' && bk2 !== 'pass' && bk2 !== 'authed' && bk2 !== 'admin' && bk2 !== 'step' && bk2 !== 'otp' && bk2 !== 'pwdok') backQp2.push(bk2 + '=' + encodeURIComponent(p[bk2])); }
+  return servePdpaLogin(backQp2.join('&'), '', 0, null);
 }
 
 /* ═══ POST handler — write-back API ═══ */
