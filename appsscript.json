@@ -12,8 +12,8 @@
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",
   "webapp": {
-    "access": "ANYONE_ANONYMOUS",
-    "executeAs": "USER_DEPLOYING"
+    "executeAs": "USER_ACCESSING",
+    "access": "ANYONE_ANONYMOUS"
   },
   "executionApi": {
     "access": "MYSELF"
