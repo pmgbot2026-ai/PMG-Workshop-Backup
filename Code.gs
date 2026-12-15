@@ -604,6 +604,10 @@ function doGet(e) {
   if (hasSession) {
     // fall through ไปทำงานต่อ
   }
+  // ── OKR เปิดให้ทุกคนเข้าตรง (ตามสั่งเอารหัสออก) ──
+  else if (p.okr === '1' || p.okrall === '1') {
+    // fall through — ไม่ต้อง login
+  }
   // ── API endpoints ไม่ต้อง login (data fetch + refresh only) ──
   else if (p.api === '1' || p.debug === 'readsheet' || p.fileid || p.action === 'uploadEval360' || p.prapi === '1' || p.prdebug === '1' || p.courseapi === '1' || p.gmapi === '1' || p.ceoactuals === '1' || p.bct === '1' || p.bctsaleapi === '1' || p.orgcustapi === '1' || p.orgcustdebug === '1' || (p.allproject === '1') || (p.okrall === '1' && (p.view === 'data' || p.view === 'refresh' || p.action))) {
     // fall through — API/embed bypass
